@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NextEra Energy – IT Asset Management</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary:   #0072CE;
+      --navy:      #003865;
+      --gray-bg:   #F4F4F4;
+      --white:     #FFFFFF;
+      --green:     #00A651;
+      --orange:    #F7941D;
+      --red:       #DA291C;
+      --text:      #1A1A2E;
+      --muted:     #6B7280;
+      --border:    #E0E4EA;
+      --shadow:    0 2px 8px rgba(0,0,0,0.09);
+      --sidebar-w: 230px;
+      --sidebar-collapsed: 64px;
+      --header-h:  60px;
+    }
+
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--gray-bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    /* ── HEADER ── */
+    header {
+      height: var(--header-h);
+      background: var(--navy);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px;
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    #sidebar-toggle {
+      background: none; border: none; cursor: pointer; padding: 6px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    #sidebar-toggle span {
+      display: block; width: 22px; height: 2px; background: #fff; border-radius: 2px; transition: .3s;
+    }
+    .breadcrumb { color: #CBD5E1; font-size: 13px; }
+    .breadcrumb strong { color: #fff; font-size: 15px; }
+
+    .header-right { display: flex; align-items: center; gap: 18px; }
+    .nextera-logo { display:flex; align-items:center; }
+    .nextera-logo svg { height: 38px; width: auto; }
+    .notif-btn {
+      background: none; border: none; cursor: pointer; position: relative;
+      color: #CBD5E1; font-size: 20px;
+    }
+    .notif-btn .badge {
+      position: absolute; top: -4px; right: -4px;
+      background: var(--red); color: #fff; font-size: 9px; font-weight: 700;
+      width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: var(--primary); color: #fff;
+      font-size: 13px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; border: 2px solid rgba(255,255,255,0.3);
+    }
+
+    /* ── LAYOUT ── */
+    .layout {
+      display: flex; margin-top: var(--header-h); height: calc(100vh - var(--header-h));
+    }
+
+    /* ── SIDEBAR ── */
+    aside {
+      width: var(--sidebar-w);
+      background: var(--navy);
+      display: flex; flex-direction: column;
+      transition: width .25s ease;
+      overflow: hidden; flex-shrink: 0;
+      position: relative;
+    }
+    aside.collapsed { width: var(--sidebar-collapsed); }
+
+    .sidebar-nav { padding: 12px 0; flex: 1; }
+    .nav-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 11px 18px; cursor: pointer;
+      color: #A8C0D6; font-size: 14px; font-weight: 500;
+      white-space: nowrap; border-left: 3px solid transparent;
+      transition: background .15s, color .15s, border-color .15s;
+      user-select: none;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.07); color: #fff; }
+    .nav-item.active { background: rgba(0,114,206,0.22); color: #fff; border-left-color: var(--primary); }
+    .nav-icon { font-size: 18px; min-width: 26px; text-align: center; }
+    .nav-label { transition: opacity .2s; }
+    aside.collapsed .nav-label { opacity: 0; pointer-events: none; }
+
+    /* ── MAIN ── */
+    main {
+      flex: 1; overflow-y: auto; padding: 28px 32px;
+      background: var(--gray-bg);
+    }
+
+    /* ── PAGE SECTIONS ── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── COMMON ── */
+    .page-title { font-size: 22px; font-weight: 700; color: var(--navy); margin-bottom: 22px; }
+    .card {
+      background: var(--white); border-radius: 10px; box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-header {
+      background: var(--navy); color: #fff;
+      padding: 12px 20px; font-weight: 600; font-size: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card-body { padding: 20px; }
+
+    /* Status badges */
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .badge-available  { background: #E6F9EF; color: var(--green); }
+    .badge-checked-out{ background: #FFF3E0; color: var(--orange); }
+    .badge-flagged    { background: #FDECEA; color: var(--red); }
+    .badge-active     { background: #E6F9EF; color: var(--green); }
+    .badge-info       { background: #E0F0FF; color: var(--primary); }
+
+    /* ══════════════════════════════
+       PAGE 1 – DASHBOARD
+    ══════════════════════════════ */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 28px;
+    }
+    .kpi-card {
+      background: var(--white); border-radius: 10px; box-shadow: var(--shadow);
+      padding: 20px 22px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .kpi-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+    .kpi-value { font-size: 36px; font-weight: 800; color: var(--navy); line-height: 1; }
+    .kpi-sub   { font-size: 12px; color: var(--muted); }
+    .kpi-accent { width: 40px; height: 4px; border-radius: 2px; margin-top: 4px; }
+
+    .charts-row { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; }
+
+    /* Bar chart placeholder */
+    .bar-chart { display: flex; align-items: flex-end; gap: 10px; height: 160px; padding: 10px 0; }
+    .bar-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+    .bar { width: 100%; border-radius: 5px 5px 0 0; background: var(--primary); opacity: .85; transition: opacity .2s; }
+    .bar:hover { opacity: 1; }
+    .bar-lbl { font-size: 10px; color: var(--muted); text-align: center; }
+
+    /* Donut chart placeholder */
+    .donut-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+    .donut-svg { width: 130px; height: 130px; }
+    .donut-legend { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ══════════════════════════════
+       PAGE 2 – ASSET LIST
+    ══════════════════════════════ */
+    .toolbar {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap;
+    }
+    .search-box {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--white); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 14px; flex: 1; min-width: 200px;
+    }
+    .search-box input {
+      border: none; outline: none; font-size: 14px; background: transparent; flex: 1; color: var(--text);
+    }
+    .search-icon { color: var(--muted); font-size: 16px; }
+    select.filter-select {
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 14px; font-size: 13px; background: var(--white);
+      color: var(--text); cursor: pointer; outline: none;
+    }
+    .btn-primary {
+      background: var(--primary); color: #fff; border: none;
+      border-radius: 8px; padding: 9px 18px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: background .15s;
+    }
+    .btn-primary:hover { background: #005da8; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    thead th {
+      background: #F0F4F8; color: var(--navy); text-align: left;
+      padding: 11px 14px; font-size: 12px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .4px; border-bottom: 2px solid var(--border);
+    }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .12s; }
+    tbody tr:hover { background: #F8FAFC; }
+    tbody td { padding: 12px 14px; color: var(--text); }
+    .asset-id { font-family: monospace; color: var(--primary); font-weight: 600; }
+
+    /* ══════════════════════════════
+       PAGE 3 – ASSET DETAIL
+    ══════════════════════════════ */
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .detail-photo {
+      background: #EEF2F7; border-radius: 10px; height: 200px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--muted); font-size: 14px; border: 2px dashed var(--border);
+    }
+    .detail-photo span { font-size: 40px; display: block; text-align: center; }
+    .field-group { display: flex; flex-direction: column; gap: 14px; }
+    .field-row { display: flex; flex-direction: column; gap: 3px; }
+    .field-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+    .field-value { font-size: 14px; color: var(--text); font-weight: 500; }
+
+    .detail-right-col { display: flex; flex-direction: column; gap: 20px; }
+    .qr-box {
+      background: var(--white); border: 2px dashed var(--border); border-radius: 10px;
+      width: 130px; height: 130px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; color: var(--muted); text-align: center;
+    }
+    .gps-status {
+      display: flex; align-items: center; gap: 10px;
+      background: #F0FBF4; border: 1px solid #B3E6C8; border-radius: 8px; padding: 12px 16px;
+    }
+    .gps-icon { font-size: 22px; }
+    .gps-label { font-size: 13px; font-weight: 600; color: var(--text); }
+    .gps-coords { font-size: 11px; color: var(--muted); font-family: monospace; }
+
+    /* ══════════════════════════════
+       PAGE 4 – QR SCAN
+    ══════════════════════════════ */
+    .qr-scan-wrap {
+      display: flex; flex-direction: column; align-items: center; gap: 30px; padding: 30px 0;
+    }
+    .viewfinder {
+      width: 260px; height: 260px; border: 3px dashed var(--primary); border-radius: 16px;
+      position: relative; display: flex; align-items: center; justify-content: center;
+      background: rgba(0,114,206,0.04);
+    }
+    .vf-corner {
+      position: absolute; width: 24px; height: 24px;
+      border-color: var(--primary); border-style: solid; border-width: 0;
+    }
+    .vf-tl { top: -3px; left: -3px; border-top-width: 4px; border-left-width: 4px; border-radius: 4px 0 0 0; }
+    .vf-tr { top: -3px; right: -3px; border-top-width: 4px; border-right-width: 4px; border-radius: 0 4px 0 0; }
+    .vf-bl { bottom: -3px; left: -3px; border-bottom-width: 4px; border-left-width: 4px; border-radius: 0 0 0 4px; }
+    .vf-br { bottom: -3px; right: -3px; border-bottom-width: 4px; border-right-width: 4px; border-radius: 0 0 4px 0; }
+    .vf-inner { color: var(--muted); font-size: 13px; text-align: center; line-height: 1.6; }
+    .scan-line {
+      position: absolute; width: 80%; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--primary), transparent);
+      animation: scanMove 2s ease-in-out infinite;
+      top: 40%;
+    }
+    @keyframes scanMove {
+      0%   { top: 20%; }
+      50%  { top: 75%; }
+      100% { top: 20%; }
+    }
+
+    .scan-result-card {
+      background: var(--white); border-radius: 12px; box-shadow: var(--shadow);
+      padding: 22px 28px; width: 340px;
+      border-left: 5px solid var(--green);
+    }
+    .scan-result-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 12px; }
+    .scan-result-name { font-size: 18px; font-weight: 700; color: var(--navy); margin-bottom: 8px; }
+    .scan-result-meta { display: flex; flex-direction: column; gap: 5px; }
+    .scan-meta-row { display: flex; justify-content: space-between; font-size: 13px; }
+    .scan-meta-row span:first-child { color: var(--muted); }
+    .scan-meta-row span:last-child  { color: var(--text); font-weight: 600; }
+
+    /* ══════════════════════════════
+       PAGE 5 – CHECK IN / OUT
+    ══════════════════════════════ */
+    .form-card { max-width: 540px; }
+    .form-group { margin-bottom: 18px; }
+    .form-label { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 6px; }
+    .form-control {
+      width: 100%; padding: 10px 14px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 14px; color: var(--text); background: var(--white); outline: none;
+      transition: border-color .15s;
+    }
+    .form-control:focus { border-color: var(--primary); }
+    .form-control[readonly] { background: #F0F4F8; color: var(--muted); cursor: default; }
+
+    .toggle-group { display: flex; gap: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; width: fit-content; }
+    .toggle-opt { padding: 9px 22px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--muted); background: var(--white); transition: background .15s, color .15s; user-select: none; }
+    .toggle-opt.selected { background: var(--primary); color: #fff; }
+    .toggle-opt:first-child { border-right: 1px solid var(--border); }
+
+    /* ══════════════════════════════
+       PAGE 6 – NOTIFICATIONS
+    ══════════════════════════════ */
+    .notif-feed { display: flex; flex-direction: column; gap: 12px; }
+    .notif-card {
+      background: var(--white); border-radius: 10px; box-shadow: var(--shadow);
+      padding: 16px 20px; border-left: 5px solid;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .notif-card.info    { border-color: var(--primary); }
+    .notif-card.warning { border-color: var(--orange); }
+    .notif-card.success { border-color: var(--green); }
+    .notif-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .notif-title { font-size: 14px; font-weight: 700; color: var(--navy); }
+    .notif-time  { font-size: 11px; color: var(--muted); white-space: nowrap; margin-left: 12px; }
+    .notif-body  { font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .notif-tag   { font-size: 11px; font-weight: 600; margin-top: 2px; }
+    .notif-tag.info    { color: var(--primary); }
+    .notif-tag.warning { color: var(--orange); }
+    .notif-tag.success { color: var(--green); }
+
+    /* ══════════════════════════════
+       PAGE 7 – REPORTS
+    ══════════════════════════════ */
+    .reports-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .report-card { background: var(--white); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+    .report-header { background: var(--navy); color: #fff; padding: 14px 18px; }
+    .report-title  { font-size: 15px; font-weight: 700; }
+    .report-sub    { font-size: 11px; color: #A8C0D6; margin-top: 2px; }
+    .report-body   { padding: 20px; height: 180px; display: flex; align-items: flex-end; gap: 8px; }
+
+    .chart-placeholder {
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 8px;
+    }
+    .chart-placeholder .cp-icon { font-size: 40px; color: var(--border); }
+    .chart-placeholder p { font-size: 12px; color: var(--muted); }
+
+    /* Mini bar (Reports) */
+    .mini-bars { display: flex; align-items: flex-end; gap: 6px; width: 100%; height: 100%; }
+    .mini-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .mini-bar { width: 100%; background: var(--primary); border-radius: 4px 4px 0 0; opacity: .8; }
+    .mini-bar-lbl { font-size: 9px; color: var(--muted); text-align: center; }
+
+    /* Line chart simulation */
+    .line-chart-wrap { width: 100%; height: 100%; position: relative; }
+    .line-chart-wrap svg { width: 100%; height: 100%; }
+
+    /* Pie chart simulation */
+    .pie-wrap { display: flex; align-items: center; justify-content: center; gap: 20px; width: 100%; height: 100%; }
+    .pie-legend { display: flex; flex-direction: column; gap: 7px; }
+    .pie-legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text); }
+    .pie-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    /* ══════════════════════════════
+       PAGE 8 – ADMIN / SETTINGS
+    ══════════════════════════════ */
+    .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px; }
+    .tag {
+      background: #E8F1FB; color: var(--primary); border: 1px solid #B3D4F5;
+      border-radius: 20px; padding: 5px 14px; font-size: 12px; font-weight: 600;
+      display: flex; align-items: center; gap: 6px; cursor: pointer;
+    }
+    .tag .tag-x { color: var(--muted); font-size: 14px; line-height: 1; }
+    .tag-add {
+      background: none; border: 1px dashed var(--border); border-radius: 20px;
+      padding: 5px 14px; font-size: 12px; color: var(--muted); cursor: pointer;
+    }
+
+    .role-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .role-admin   { background: #EDE9FE; color: #6D28D9; }
+    .role-manager { background: #E0F2FE; color: #0369A1; }
+    .role-viewer  { background: #F0F4F8; color: var(--muted); }
+
+    .access-bar { height: 6px; border-radius: 3px; background: var(--border); position: relative; width: 80px; }
+    .access-fill { height: 100%; border-radius: 3px; background: var(--primary); }
+
+    /* ── SCROLLBAR ── */
+    main::-webkit-scrollbar { width: 6px; }
+    main::-webkit-scrollbar-track { background: transparent; }
+    main::-webkit-scrollbar-thumb { background: #C5D0DE; border-radius: 3px; }
+
+    /* ══════════════════════════════
+       PAGE 9 – GPS LOCATOR
+    ══════════════════════════════ */
+    .gps-page-grid { display: grid; grid-template-columns: 1fr 340px; gap: 22px; align-items: start; }
+
+    /* Map container */
+    .map-container {
+      border-radius: 12px; overflow: hidden; box-shadow: var(--shadow);
+      position: relative; background: #D6E8F7;
+      height: 480px;
+    }
+    .map-bg {
+      width: 100%; height: 100%;
+      background:
+        linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px),
+        linear-gradient(#C8DFF2, #D8EBF8);
+      background-size: 40px 40px, 40px 40px, 100% 100%;
+      position: relative;
+    }
+    /* SVG road network */
+    .map-roads { position:absolute; inset:0; width:100%; height:100%; }
+    /* Map overlay: zoom controls */
+    .map-controls {
+      position: absolute; right: 14px; top: 14px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .map-ctrl-btn {
+      width: 32px; height: 32px; background: var(--white); border: 1px solid var(--border);
+      border-radius: 6px; font-size: 18px; line-height: 1; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.12); font-weight: 700; color: var(--navy);
+    }
+    /* Asset pins */
+    .map-pin {
+      position: absolute;
+      display: flex; flex-direction: column; align-items: center;
+      cursor: pointer; transform: translate(-50%, -100%);
+      transition: transform .15s;
+    }
+    .map-pin:hover { transform: translate(-50%, -100%) scale(1.12); }
+    .map-pin .pin-bubble {
+      background: var(--primary); color: #fff;
+      font-size: 11px; font-weight: 700; padding: 4px 9px;
+      border-radius: 20px; white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,114,206,.4);
+    }
+    .map-pin .pin-bubble.orange { background: var(--orange); box-shadow: 0 2px 8px rgba(247,148,29,.4); }
+    .map-pin .pin-bubble.red    { background: var(--red);    box-shadow: 0 2px 8px rgba(218,41,28,.4); }
+    .map-pin .pin-bubble.green  { background: var(--green);  box-shadow: 0 2px 8px rgba(0,166,81,.4); }
+    .map-pin .pin-tail { width: 2px; height: 10px; background: inherit; }
+    .map-pin .pin-tail.blue   { background: var(--primary); }
+    .map-pin .pin-tail.orange { background: var(--orange); }
+    .map-pin .pin-tail.red    { background: var(--red); }
+    .map-pin .pin-tail.green  { background: var(--green); }
+    .map-pin .pin-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: rgba(0,0,0,.25);
+    }
+    /* Selected pin pulse ring */
+    .map-pin.selected .pin-bubble { outline: 3px solid #fff; outline-offset: 2px; }
+    .pulse-ring {
+      position: absolute; border-radius: 50%;
+      width: 44px; height: 44px;
+      border: 3px solid var(--primary);
+      opacity: 0;
+      animation: pulse 2s ease-out infinite;
+      left: 50%; top: 50%; transform: translate(-50%, -50%);
+    }
+    @keyframes pulse {
+      0%   { opacity: .7; transform: translate(-50%,-50%) scale(.4); }
+      100% { opacity: 0;  transform: translate(-50%,-50%) scale(2); }
+    }
+    /* Map scale bar */
+    .map-scale {
+      position: absolute; bottom: 14px; left: 14px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .map-scale-bar { width: 60px; height: 4px; background: var(--navy); border-radius: 2px; }
+    .map-scale-lbl { font-size: 10px; color: var(--navy); font-weight: 600; }
+    /* Map satellite toggle */
+    .map-type-toggle {
+      position: absolute; bottom: 14px; right: 14px;
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: 8px; padding: 5px 10px;
+      font-size: 11px; font-weight: 600; color: var(--navy); cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,.12);
+    }
+
+    /* Right panel */
+    .gps-panel { display: flex; flex-direction: column; gap: 16px; }
+
+    /* Asset selector */
+    .asset-selector-card { background: var(--white); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+    .asset-selector-list { max-height: 220px; overflow-y: auto; }
+    .asset-selector-list::-webkit-scrollbar { width: 4px; }
+    .asset-selector-list::-webkit-scrollbar-thumb { background: #C5D0DE; border-radius: 2px; }
+    .asset-row {
+      display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+      border-bottom: 1px solid var(--border); cursor: pointer;
+      transition: background .12s;
+    }
+    .asset-row:last-child { border-bottom: none; }
+    .asset-row:hover { background: #F0F7FF; }
+    .asset-row.selected { background: #E0F0FF; }
+    .asset-row-icon { font-size: 20px; width: 28px; text-align: center; }
+    .asset-row-info { flex: 1; }
+    .asset-row-name { font-size: 13px; font-weight: 600; color: var(--navy); }
+    .asset-row-id   { font-size: 11px; color: var(--muted); font-family: monospace; }
+    .asset-row-ping { font-size: 10px; color: var(--muted); text-align: right; white-space: nowrap; }
+
+    /* Signal card */
+    .signal-card { background: var(--white); border-radius: 10px; box-shadow: var(--shadow); padding: 16px; }
+    .signal-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 12px; }
+    .signal-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
+    .signal-row span:first-child { color: var(--muted); }
+    .signal-row span:last-child  { color: var(--text); font-weight: 600; }
+    .signal-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
+    .sig-bar { width: 5px; border-radius: 2px 2px 0 0; }
+    .sig-bar.on  { background: var(--green); }
+    .sig-bar.off { background: var(--border); }
+
+    /* Action buttons */
+    .btn-find-device {
+      width: 100%; padding: 13px; border: none; border-radius: 10px;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 9px;
+      transition: filter .15s, transform .12s;
+    }
+    .btn-find-device:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-find-device:active { transform: translateY(0); }
+    .btn-find-nee  { background: var(--primary); color: #fff; }
+    .btn-find-apple {
+      background: #1C1C1E; color: #fff;
+    }
+    .apple-logo {
+      font-size: 17px; line-height: 1;
+      /* Apple  glyph via unicode private use */
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    }
+    .btn-secondary-sm {
+      width: 100%; padding: 10px; background: none;
+      border: 1px solid var(--border); border-radius: 10px;
+      font-size: 13px; font-weight: 600; color: var(--navy);
+      cursor: pointer; transition: background .12s;
+    }
+    .btn-secondary-sm:hover { background: #F0F4F8; }
+
+    /* Last seen banner */
+    .last-seen-banner {
+      background: #E9F5FF; border: 1px solid #B3D9F7;
+      border-radius: 8px; padding: 10px 14px;
+      font-size: 12px; color: var(--navy);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .last-seen-banner .ls-icon { font-size: 16px; }
+
+    /* ── RESPONSIVE tweaks ── */
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-row { grid-template-columns: 1fr; }
+      .reports-grid { grid-template-columns: 1fr; }
+      .admin-grid { grid-template-columns: 1fr; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .gps-page-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════ HEADER ═══════════════════════ -->
+<header>
+  <div class="header-left">
+    <button id="sidebar-toggle" aria-label="Toggle sidebar">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="breadcrumb" id="breadcrumb">
+      <span>IT Asset Management</span> &rsaquo; <strong id="breadcrumb-page">Dashboard</strong>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="nextera-logo" title="NextEra Energy">
+      <!-- Inline SVG logo – no external dependency -->
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 90" role="img" aria-label="NextEra Energy">
+        <!-- NEXT (green) -->
+        <text x="2" y="42" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="36" fill="#6ABE45" letter-spacing="-1">NEXT</text>
+        <!-- era (blue) -->
+        <text x="114" y="42" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="36" fill="#00AEEF" letter-spacing="-1">era</text>
+        <!-- ® -->
+        <text x="196" y="22" font-family="Arial,sans-serif" font-size="12" fill="#00AEEF">®</text>
+        <!-- ENERGY (black) -->
+        <text x="2" y="74" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="36" fill="#231F20" letter-spacing="-1">ENERGY</text>
+        <!-- Blue circle with lightning bolt -->
+        <circle cx="240" cy="60" r="22" fill="#00AEEF"/>
+        <path d="M245 42 L233 63 L240 63 L235 78 L250 55 L243 55 Z" fill="#fff"/>
+        <!-- Green arc swoosh -->
+        <path d="M0 82 Q130 58 260 72" fill="none" stroke="#6ABE45" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <button class="notif-btn" onclick="navigateTo('notifications')" aria-label="Notifications">
+      🔔<span class="badge">3</span>
+    </button>
+    <div class="avatar" title="Account">AM</div>
+  </div>
+</header>
+
+<!-- ═══════════════════════ LAYOUT ═══════════════════════ -->
+<div class="layout">
+
+  <!-- ═══════════════ SIDEBAR ═══════════════ -->
+  <aside id="sidebar">
+    <nav class="sidebar-nav">
+      <div class="nav-item active" data-page="dashboard">
+        <span class="nav-icon">🏠</span><span class="nav-label">Dashboard</span>
+      </div>
+      <div class="nav-item" data-page="asset-list">
+        <span class="nav-icon">📦</span><span class="nav-label">Asset List</span>
+      </div>
+      <div class="nav-item" data-page="asset-detail">
+        <span class="nav-icon">🔍</span><span class="nav-label">Asset Detail</span>
+      </div>
+      <div class="nav-item" data-page="qr-scan">
+        <span class="nav-icon">📷</span><span class="nav-label">QR Scan</span>
+      </div>
+      <div class="nav-item" data-page="checkinout">
+        <span class="nav-icon">🔄</span><span class="nav-label">Check In / Out</span>
+      </div>
+      <div class="nav-item" data-page="notifications">
+        <span class="nav-icon">🔔</span><span class="nav-label">Notifications</span>
+      </div>
+      <div class="nav-item" data-page="reports">
+        <span class="nav-icon">📊</span><span class="nav-label">Reports</span>
+      </div>
+      <div class="nav-item" data-page="admin">
+        <span class="nav-icon">⚙️</span><span class="nav-label">Admin / Settings</span>
+      </div>
+      <div class="nav-item" data-page="gps-locator">
+        <span class="nav-icon">🗺️</span><span class="nav-label">GPS Locator</span>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- ═══════════════ MAIN ═══════════════ -->
+  <main>
+
+    <!-- ─── PAGE 1: DASHBOARD ─── -->
+    <section class="page active" id="page-dashboard">
+      <div class="page-title">Dashboard</div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Assets</div>
+          <div class="kpi-value">1,248</div>
+          <div class="kpi-sub">+14 this month</div>
+          <div class="kpi-accent" style="background:var(--primary)"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Checked Out</div>
+          <div class="kpi-value">382</div>
+          <div class="kpi-sub">30.6% of total</div>
+          <div class="kpi-accent" style="background:var(--orange)"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Available</div>
+          <div class="kpi-value">821</div>
+          <div class="kpi-sub">65.8% of total</div>
+          <div class="kpi-accent" style="background:var(--green)"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Flagged</div>
+          <div class="kpi-value">45</div>
+          <div class="kpi-sub">Needs attention</div>
+          <div class="kpi-accent" style="background:var(--red)"></div>
+        </div>
+      </div>
+
+      <div class="charts-row">
+        <!-- Bar Chart -->
+        <div class="card">
+          <div class="card-header">Assets by Category</div>
+          <div class="card-body">
+            <div class="bar-chart">
+              <div class="bar-wrap"><div class="bar" style="height:120px"></div><div class="bar-lbl">Laptops</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:75px; background:var(--orange)"></div><div class="bar-lbl">Monitors</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:55px; background:#6366F1"></div><div class="bar-lbl">Servers</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:90px; background:var(--green)"></div><div class="bar-lbl">Phones</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:40px; background:var(--red)"></div><div class="bar-lbl">Printers</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:65px; background:#0EA5E9"></div><div class="bar-lbl">Network</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:30px; background:#A855F7"></div><div class="bar-lbl">Tablets</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Donut Chart -->
+        <div class="card">
+          <div class="card-header">Status Distribution</div>
+          <div class="card-body">
+            <div class="donut-wrap">
+              <svg class="donut-svg" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#E0E4EA" stroke-width="3.5"/>
+                <!-- Available 65.8% -->
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#00A651" stroke-width="3.5"
+                  stroke-dasharray="65.8 34.2" stroke-dashoffset="25" transform="rotate(-90 18 18)"/>
+                <!-- Checked out 30.6% -->
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#F7941D" stroke-width="3.5"
+                  stroke-dasharray="30.6 69.4" stroke-dashoffset="-40.8" transform="rotate(-90 18 18)"/>
+                <!-- Flagged 3.6% -->
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#DA291C" stroke-width="3.5"
+                  stroke-dasharray="3.6 96.4" stroke-dashoffset="-71.4" transform="rotate(-90 18 18)"/>
+                <text x="18" y="18.5" text-anchor="middle" fill="#003865" font-size="5.5" font-weight="700">1,248</text>
+                <text x="18" y="23" text-anchor="middle" fill="#6B7280" font-size="3">Total</text>
+              </svg>
+              <div class="donut-legend">
+                <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Available – 65.8%</div>
+                <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div> Checked Out – 30.6%</div>
+                <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div> Flagged – 3.6%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── PAGE 2: ASSET LIST ─── -->
+    <section class="page" id="page-asset-list">
+      <div class="page-title">Asset List</div>
+      <div class="toolbar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" placeholder="Search assets by name, ID, serial…">
+        </div>
+        <select class="filter-select">
+          <option>All Categories</option>
+          <option>Laptops</option>
+          <option>Monitors</option>
+          <option>Servers</option>
+          <option>Phones</option>
+          <option>Printers</option>
+          <option>Network</option>
+          <option>Tablets</option>
+        </select>
+        <select class="filter-select">
+          <option>All Statuses</option>
+          <option>Available</option>
+          <option>Checked Out</option>
+          <option>Flagged</option>
+        </select>
+        <select class="filter-select">
+          <option>All Locations</option>
+          <option>Juno Beach HQ</option>
+          <option>Miami Office</option>
+          <option>Tampa Office</option>
+          <option>Remote</option>
+        </select>
+        <button class="btn-primary">+ Add Asset</button>
+      </div>
+
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>Asset ID</th>
+              <th>Name</th>
+              <th>Category</th>
+              <th>Status</th>
+              <th>Location</th>
+              <th>Last Scanned</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="asset-id">NEE-00142</span></td>
+              <td>Dell Latitude 5540</td>
+              <td>Laptop</td>
+              <td><span class="badge badge-available">Available</span></td>
+              <td>Juno Beach HQ</td>
+              <td>May 25, 2026 – 09:14</td>
+            </tr>
+            <tr>
+              <td><span class="asset-id">NEE-00278</span></td>
+              <td>HP EliteBook 840</td>
+              <td>Laptop</td>
+              <td><span class="badge badge-checked-out">Checked Out</span></td>
+              <td>Miami Office</td>
+              <td>May 24, 2026 – 14:32</td>
+            </tr>
+            <tr>
+              <td><span class="asset-id">NEE-00399</span></td>
+              <td>Cisco Catalyst 9200</td>
+              <td>Network</td>
+              <td><span class="badge badge-available">Available</span></td>
+              <td>Juno Beach HQ – Server Rm</td>
+              <td>May 26, 2026 – 07:50</td>
+            </tr>
+            <tr>
+              <td><span class="asset-id">NEE-00521</span></td>
+              <td>Samsung 27" Monitor</td>
+              <td>Monitor</td>
+              <td><span class="badge badge-flagged">Flagged</span></td>
+              <td>Tampa Office</td>
+              <td>May 20, 2026 – 11:02</td>
+            </tr>
+            <tr>
+              <td><span class="asset-id">NEE-00603</span></td>
+              <td>iPhone 15 Pro</td>
+              <td>Phone</td>
+              <td><span class="badge badge-checked-out">Checked Out</span></td>
+              <td>Remote – J. Torres</td>
+              <td>May 22, 2026 – 16:45</td>
+            </tr>
+            <tr>
+              <td><span class="asset-id">NEE-00710</span></td>
+              <td>Dell PowerEdge R750</td>
+              <td>Server</td>
+              <td><span class="badge badge-available">Available</span></td>
+              <td>Juno Beach HQ – Server Rm</td>
+              <td>May 26, 2026 – 08:00</td>
+            </tr>
+            <tr>
+              <td><span class="asset-id">NEE-00835</span></td>
+              <td>HP LaserJet Pro 4002</td>
+              <td>Printer</td>
+              <td><span class="badge badge-flagged">Flagged</span></td>
+              <td>Miami Office – Floor 3</td>
+              <td>May 18, 2026 – 13:21</td>
+            </tr>
+            <tr>
+              <td><span class="asset-id">NEE-00901</span></td>
+              <td>iPad Pro 12.9"</td>
+              <td>Tablet</td>
+              <td><span class="badge badge-available">Available</span></td>
+              <td>Juno Beach HQ</td>
+              <td>May 25, 2026 – 10:05</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ─── PAGE 3: ASSET DETAIL ─── -->
+    <section class="page" id="page-asset-detail">
+      <div class="page-title">Asset Detail</div>
+
+      <div class="card" style="margin-bottom:22px;">
+        <div class="card-header">
+          <span>NEE-00142 — Dell Latitude 5540</span>
+          <span class="badge badge-available">Available</span>
+        </div>
+        <div class="card-body">
+          <div class="detail-grid">
+            <!-- LEFT: Photo + Fields -->
+            <div>
+              <div class="detail-photo" style="margin-bottom:18px;">
+                <div style="text-align:center;">
+                  <span>💻</span>
+                  <div style="margin-top:8px;font-size:12px;color:var(--muted);">Asset Photo Placeholder</div>
+                </div>
+              </div>
+              <div class="field-group">
+                <div class="field-row">
+                  <div class="field-label">Asset Name</div>
+                  <div class="field-value">Dell Latitude 5540</div>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Serial Number</div>
+                  <div class="field-value" style="font-family:monospace;">DL5540-8X4KP2J</div>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Category</div>
+                  <div class="field-value">Laptop</div>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Assigned To</div>
+                  <div class="field-value">Alex Martinez — IT Dept.</div>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Location</div>
+                  <div class="field-value">Juno Beach HQ – Floor 2, Desk 14B</div>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Purchase Date</div>
+                  <div class="field-value">January 12, 2024</div>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Warranty Expiry</div>
+                  <div class="field-value">January 12, 2027</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT: QR + GPS -->
+            <div class="detail-right-col">
+              <div>
+                <div class="field-label" style="margin-bottom:10px;">QR Code</div>
+                <div class="qr-box">
+                  <div style="text-align:center;">
+                    <div style="font-size:32px;">⬛</div>
+                    <div style="margin-top:4px;font-size:10px;color:var(--muted);">QR Code<br>NEE-00142</div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="field-label" style="margin-bottom:10px;">GPS / AirTag Tracking</div>
+                <div class="gps-status">
+                  <div class="gps-icon">📍</div>
+                  <div>
+                    <div class="gps-label">Location Active <span class="badge badge-active" style="margin-left:6px;">Active</span></div>
+                    <div class="gps-coords">26.8782° N, 80.1130° W</div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">Last ping: May 26, 2026 – 09:12 AM</div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="field-label" style="margin-bottom:10px;">Audit Log</div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  <div style="font-size:12px;color:var(--muted);border-left:3px solid var(--primary);padding-left:10px;">
+                    <strong style="color:var(--text);">Checked In</strong> — May 25, 2026<br>By: A. Martinez
+                  </div>
+                  <div style="font-size:12px;color:var(--muted);border-left:3px solid var(--orange);padding-left:10px;">
+                    <strong style="color:var(--text);">Checked Out</strong> — May 19, 2026<br>By: A. Martinez
+                  </div>
+                  <div style="font-size:12px;color:var(--muted);border-left:3px solid var(--green);padding-left:10px;">
+                    <strong style="color:var(--text);">QR Scanned</strong> — May 15, 2026<br>By: IT Desk (J. Patel)
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── PAGE 4: QR SCAN ─── -->
+    <section class="page" id="page-qr-scan">
+      <div class="page-title">QR Scan</div>
+
+      <div class="qr-scan-wrap">
+        <div style="text-align:center;color:var(--muted);font-size:13px;">
+          Point your camera at an asset QR code to identify it.<br>
+          <span style="color:var(--primary);font-weight:600;">Camera access required.</span>
+        </div>
+
+        <div class="viewfinder">
+          <div class="vf-corner vf-tl"></div>
+          <div class="vf-corner vf-tr"></div>
+          <div class="vf-corner vf-bl"></div>
+          <div class="vf-corner vf-br"></div>
+          <div class="scan-line"></div>
+          <div class="vf-inner">
+            <div style="font-size:32px;margin-bottom:8px;">📷</div>
+            Camera Viewfinder<br>Align QR code within frame
+          </div>
+        </div>
+
+        <div style="display:flex;gap:12px;">
+          <button class="btn-primary">📷 Open Camera</button>
+          <button style="background:none;border:1px solid var(--primary);color:var(--primary);border-radius:8px;padding:9px 18px;font-size:13px;font-weight:600;cursor:pointer;">Enter ID Manually</button>
+        </div>
+
+        <div>
+          <div style="text-align:center;font-size:12px;color:var(--muted);margin-bottom:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Last Scan Result</div>
+          <div class="scan-result-card">
+            <div class="scan-result-title">✅ Asset Matched</div>
+            <div class="scan-result-name">Dell Latitude 5540</div>
+            <div class="scan-result-meta">
+              <div class="scan-meta-row"><span>Asset ID</span><span>NEE-00142</span></div>
+              <div class="scan-meta-row"><span>Category</span><span>Laptop</span></div>
+              <div class="scan-meta-row"><span>Status</span><span><span class="badge badge-available">Available</span></span></div>
+              <div class="scan-meta-row"><span>Location</span><span>Juno Beach HQ</span></div>
+              <div class="scan-meta-row"><span>Scanned</span><span>May 26, 2026 – 09:14 AM</span></div>
+            </div>
+            <div style="margin-top:14px;display:flex;gap:8px;">
+              <button class="btn-primary" style="font-size:12px;padding:7px 14px;" onclick="navigateTo('asset-detail')">View Detail</button>
+              <button class="btn-primary" style="font-size:12px;padding:7px 14px;background:var(--green);" onclick="navigateTo('checkinout')">Check Out</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── PAGE 5: CHECK IN / OUT ─── -->
+    <section class="page" id="page-checkinout">
+      <div class="page-title">Check In / Check Out</div>
+
+      <div class="card form-card">
+        <div class="card-header">Asset Transaction Form</div>
+        <div class="card-body">
+          <div class="form-group">
+            <label class="form-label">Asset ID</label>
+            <input type="text" class="form-control" value="NEE-00142" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Asset Name</label>
+            <input type="text" class="form-control" value="Dell Latitude 5540" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">User Name</label>
+            <input type="text" class="form-control" placeholder="e.g. Alex Martinez">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Department</label>
+            <select class="form-control">
+              <option>Select Department…</option>
+              <option>Information Technology</option>
+              <option>Operations</option>
+              <option>Finance</option>
+              <option>HR</option>
+              <option>Legal</option>
+              <option>Engineering</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Action</label>
+            <div class="toggle-group">
+              <div class="toggle-opt selected" id="toggle-checkout" onclick="selectToggle('checkout')">Check Out</div>
+              <div class="toggle-opt" id="toggle-checkin" onclick="selectToggle('checkin')">Check In</div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date</label>
+            <input type="date" class="form-control" value="2026-05-26">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Notes (optional)</label>
+            <textarea class="form-control" rows="3" placeholder="Add any notes about this transaction…" style="resize:vertical;font-family:inherit;"></textarea>
+          </div>
+          <button class="btn-primary" style="width:100%;padding:12px;font-size:15px;">Submit Transaction</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── PAGE 6: NOTIFICATIONS ─── -->
+    <section class="page" id="page-notifications">
+      <div class="page-title">Notifications</div>
+
+      <div class="notif-feed">
+        <div class="notif-card warning">
+          <div class="notif-top">
+            <div class="notif-title">Asset Overdue: HP EliteBook 840</div>
+            <div class="notif-time">May 26, 2026 – 08:45 AM</div>
+          </div>
+          <div class="notif-body">Asset NEE-00278 was checked out 12 days ago by R. Chen and has not been returned. Expected return was May 20, 2026.</div>
+          <div class="notif-tag warning">⚠ Warning</div>
+        </div>
+
+        <div class="notif-card info">
+          <div class="notif-top">
+            <div class="notif-title">New Asset Added: Dell PowerEdge R750</div>
+            <div class="notif-time">May 25, 2026 – 04:12 PM</div>
+          </div>
+          <div class="notif-body">Asset NEE-00710 was registered by IT Admin J. Patel and assigned to the Juno Beach HQ Server Room.</div>
+          <div class="notif-tag info">ℹ Info</div>
+        </div>
+
+        <div class="notif-card success">
+          <div class="notif-top">
+            <div class="notif-title">Asset Checked In: Dell Latitude 5540</div>
+            <div class="notif-time">May 25, 2026 – 09:14 AM</div>
+          </div>
+          <div class="notif-body">Asset NEE-00142 was successfully checked in by A. Martinez at Juno Beach HQ.</div>
+          <div class="notif-tag success">✔ Success</div>
+        </div>
+
+        <div class="notif-card warning">
+          <div class="notif-top">
+            <div class="notif-title">Flagged: Samsung 27" Monitor</div>
+            <div class="notif-time">May 20, 2026 – 11:02 AM</div>
+          </div>
+          <div class="notif-body">Asset NEE-00521 was flagged for physical damage. Sent to repair queue by Tampa Office IT staff.</div>
+          <div class="notif-tag warning">⚠ Warning</div>
+        </div>
+
+        <div class="notif-card info">
+          <div class="notif-top">
+            <div class="notif-title">Scheduled Audit: Juno Beach HQ</div>
+            <div class="notif-time">May 19, 2026 – 02:00 PM</div>
+          </div>
+          <div class="notif-body">Quarterly inventory audit scheduled for June 5, 2026. All IT staff in Juno Beach should ensure assets are scanned and updated before this date.</div>
+          <div class="notif-tag info">ℹ Info</div>
+        </div>
+
+        <div class="notif-card success">
+          <div class="notif-top">
+            <div class="notif-title">Warranty Renewed: Cisco Catalyst 9200</div>
+            <div class="notif-time">May 15, 2026 – 10:30 AM</div>
+          </div>
+          <div class="notif-body">Warranty for asset NEE-00399 has been renewed through January 2029. Documents uploaded to asset record.</div>
+          <div class="notif-tag success">✔ Success</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── PAGE 7: REPORTS ─── -->
+    <section class="page" id="page-reports">
+      <div class="page-title">Reports</div>
+
+      <div class="reports-grid">
+        <!-- Bar -->
+        <div class="report-card">
+          <div class="report-header">
+            <div class="report-title">Assets by Category</div>
+            <div class="report-sub">Current inventory distribution</div>
+          </div>
+          <div class="report-body">
+            <div class="mini-bars">
+              <div class="mini-bar-wrap"><div class="mini-bar" style="height:120px;background:var(--primary)"></div><div class="mini-bar-lbl">Laptops<br>487</div></div>
+              <div class="mini-bar-wrap"><div class="mini-bar" style="height:72px;background:var(--orange)"></div><div class="mini-bar-lbl">Monitors<br>284</div></div>
+              <div class="mini-bar-wrap"><div class="mini-bar" style="height:48px;background:#6366F1"></div><div class="mini-bar-lbl">Servers<br>112</div></div>
+              <div class="mini-bar-wrap"><div class="mini-bar" style="height:90px;background:var(--green)"></div><div class="mini-bar-lbl">Phones<br>198</div></div>
+              <div class="mini-bar-wrap"><div class="mini-bar" style="height:32px;background:var(--red)"></div><div class="mini-bar-lbl">Printers<br>67</div></div>
+              <div class="mini-bar-wrap"><div class="mini-bar" style="height:58px;background:#0EA5E9"></div><div class="mini-bar-lbl">Network<br>100</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Line (simulated) -->
+        <div class="report-card">
+          <div class="report-header">
+            <div class="report-title">Monthly Activity</div>
+            <div class="report-sub">Check-ins &amp; check-outs per month</div>
+          </div>
+          <div class="report-body" style="padding:16px 16px 8px;">
+            <div class="line-chart-wrap">
+              <svg viewBox="0 0 200 120" preserveAspectRatio="none">
+                <!-- Grid lines -->
+                <line x1="0" y1="100" x2="200" y2="100" stroke="#E0E4EA" stroke-width="1"/>
+                <line x1="0" y1="70"  x2="200" y2="70"  stroke="#E0E4EA" stroke-width=".5" stroke-dasharray="4,3"/>
+                <line x1="0" y1="40"  x2="200" y2="40"  stroke="#E0E4EA" stroke-width=".5" stroke-dasharray="4,3"/>
+                <line x1="0" y1="10"  x2="200" y2="10"  stroke="#E0E4EA" stroke-width=".5" stroke-dasharray="4,3"/>
+                <!-- Check-outs (blue) -->
+                <polyline points="10,80 43,60 76,70 109,35 142,50 175,30 200,45"
+                  fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+                <!-- Check-ins (green) -->
+                <polyline points="10,90 43,75 76,85 109,55 142,65 175,45 200,60"
+                  fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+                <!-- Month labels -->
+                <text x="10"  y="114" text-anchor="middle" fill="#6B7280" font-size="7">Dec</text>
+                <text x="43"  y="114" text-anchor="middle" fill="#6B7280" font-size="7">Jan</text>
+                <text x="76"  y="114" text-anchor="middle" fill="#6B7280" font-size="7">Feb</text>
+                <text x="109" y="114" text-anchor="middle" fill="#6B7280" font-size="7">Mar</text>
+                <text x="142" y="114" text-anchor="middle" fill="#6B7280" font-size="7">Apr</text>
+                <text x="175" y="114" text-anchor="middle" fill="#6B7280" font-size="7">May</text>
+              </svg>
+              <div style="display:flex;gap:14px;margin-top:4px;justify-content:center;">
+                <div style="display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);">
+                  <div style="width:12px;height:3px;background:var(--primary);border-radius:2px;"></div> Check-outs
+                </div>
+                <div style="display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);">
+                  <div style="width:12px;height:3px;background:var(--green);border-radius:2px;"></div> Check-ins
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pie -->
+        <div class="report-card">
+          <div class="report-header">
+            <div class="report-title">Status Distribution</div>
+            <div class="report-sub">Snapshot of current asset states</div>
+          </div>
+          <div class="report-body">
+            <div class="pie-wrap">
+              <svg width="110" height="110" viewBox="0 0 36 36">
+                <!-- Available 65.8% -->
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#00A651" stroke-width="7"
+                  stroke-dasharray="65.8 34.2" stroke-dashoffset="25" transform="rotate(-90 18 18)"/>
+                <!-- Checked Out 30.6% -->
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#F7941D" stroke-width="7"
+                  stroke-dasharray="30.6 69.4" stroke-dashoffset="-40.8" transform="rotate(-90 18 18)"/>
+                <!-- Flagged 3.6% -->
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#DA291C" stroke-width="7"
+                  stroke-dasharray="3.6 96.4" stroke-dashoffset="-71.4" transform="rotate(-90 18 18)"/>
+              </svg>
+              <div class="pie-legend">
+                <div class="pie-legend-item"><div class="pie-dot" style="background:var(--green)"></div> Available (65.8%)</div>
+                <div class="pie-legend-item"><div class="pie-dot" style="background:var(--orange)"></div> Checked Out (30.6%)</div>
+                <div class="pie-legend-item"><div class="pie-dot" style="background:var(--red)"></div> Flagged (3.6%)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── PAGE 8: ADMIN / SETTINGS ─── -->
+    <section class="page" id="page-admin">
+      <div class="page-title">Admin / Settings</div>
+
+      <div class="admin-grid">
+        <!-- User Management -->
+        <div class="card">
+          <div class="card-header">
+            <span>User Management</span>
+            <button class="btn-primary" style="font-size:12px;padding:5px 12px;">+ Add User</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Access Level</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">AM</div>
+                    <div>
+                      <div style="font-size:13px;font-weight:600;">Alex Martinez</div>
+                      <div style="font-size:11px;color:var(--muted);">a.martinez@nee.com</div>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="role-badge role-admin">Admin</span></td>
+                <td><div class="access-bar"><div class="access-fill" style="width:100%"></div></div></td>
+                <td><button style="background:none;border:none;color:var(--primary);cursor:pointer;font-size:12px;font-weight:600;">Edit</button></td>
+              </tr>
+              <tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="width:28px;height:28px;border-radius:50%;background:#0EA5E9;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">JP</div>
+                    <div>
+                      <div style="font-size:13px;font-weight:600;">Jayesh Patel</div>
+                      <div style="font-size:11px;color:var(--muted);">j.patel@nee.com</div>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="role-badge role-manager">Manager</span></td>
+                <td><div class="access-bar"><div class="access-fill" style="width:70%"></div></div></td>
+                <td><button style="background:none;border:none;color:var(--primary);cursor:pointer;font-size:12px;font-weight:600;">Edit</button></td>
+              </tr>
+              <tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">RC</div>
+                    <div>
+                      <div style="font-size:13px;font-weight:600;">Rita Chen</div>
+                      <div style="font-size:11px;color:var(--muted);">r.chen@nee.com</div>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="role-badge role-viewer">Viewer</span></td>
+                <td><div class="access-bar"><div class="access-fill" style="width:30%"></div></div></td>
+                <td><button style="background:none;border:none;color:var(--primary);cursor:pointer;font-size:12px;font-weight:600;">Edit</button></td>
+              </tr>
+              <tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="width:28px;height:28px;border-radius:50%;background:#F7941D;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">KW</div>
+                    <div>
+                      <div style="font-size:13px;font-weight:600;">Kevin Walsh</div>
+                      <div style="font-size:11px;color:var(--muted);">k.walsh@nee.com</div>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="role-badge role-manager">Manager</span></td>
+                <td><div class="access-bar"><div class="access-fill" style="width:70%"></div></div></td>
+                <td><button style="background:none;border:none;color:var(--primary);cursor:pointer;font-size:12px;font-weight:600;">Edit</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Asset Categories -->
+        <div class="card">
+          <div class="card-header">
+            <span>Asset Categories</span>
+            <button class="btn-primary" style="font-size:12px;padding:5px 12px;">+ New Category</button>
+          </div>
+          <div class="card-body">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">Click a tag to edit or remove it. Drag to reorder.</div>
+            <div class="tag-list">
+              <div class="tag">💻 Laptops <span class="tag-x">×</span></div>
+              <div class="tag">🖥️ Monitors <span class="tag-x">×</span></div>
+              <div class="tag">🖨️ Printers <span class="tag-x">×</span></div>
+              <div class="tag">📱 Phones <span class="tag-x">×</span></div>
+              <div class="tag">📟 Tablets <span class="tag-x">×</span></div>
+              <div class="tag">🖧 Network Devices <span class="tag-x">×</span></div>
+              <div class="tag">🗄️ Servers <span class="tag-x">×</span></div>
+              <div class="tag">🔌 Peripherals <span class="tag-x">×</span></div>
+              <div class="tag">📷 Cameras <span class="tag-x">×</span></div>
+              <div class="tag">🔋 UPS / Power <span class="tag-x">×</span></div>
+              <button class="tag-add">+ Add Category</button>
+            </div>
+          </div>
+
+          <!-- System Settings section -->
+          <div class="card-header" style="margin-top:4px;">System Settings</div>
+          <div class="card-body">
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                  <div style="font-size:13px;font-weight:600;">Email Notifications</div>
+                  <div style="font-size:11px;color:var(--muted);">Send alerts to assigned users</div>
+                </div>
+                <div style="width:40px;height:22px;background:var(--primary);border-radius:11px;position:relative;cursor:pointer;">
+                  <div style="width:18px;height:18px;background:#fff;border-radius:50%;position:absolute;right:2px;top:2px;"></div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                  <div style="font-size:13px;font-weight:600;">Require Approval for Check-Out</div>
+                  <div style="font-size:11px;color:var(--muted);">Manager must approve requests</div>
+                </div>
+                <div style="width:40px;height:22px;background:#E0E4EA;border-radius:11px;position:relative;cursor:pointer;">
+                  <div style="width:18px;height:18px;background:#fff;border-radius:50%;position:absolute;left:2px;top:2px;"></div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                  <div style="font-size:13px;font-weight:600;">GPS Tracking</div>
+                  <div style="font-size:11px;color:var(--muted);">AirTag / BLE location enabled</div>
+                </div>
+                <div style="width:40px;height:22px;background:var(--primary);border-radius:11px;position:relative;cursor:pointer;">
+                  <div style="width:18px;height:18px;background:#fff;border-radius:50%;position:absolute;right:2px;top:2px;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── PAGE 9: GPS LOCATOR ─── -->
+    <section class="page" id="page-gps-locator">
+      <div class="page-title">GPS Locator</div>
+
+      <div class="gps-page-grid">
+
+        <!-- ── MAP ── -->
+        <div class="map-container">
+          <div class="map-bg">
+
+            <!-- SVG roads / blocks -->
+            <svg class="map-roads" viewBox="0 0 700 480" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <!-- Water body -->
+              <rect x="0" y="340" width="700" height="140" fill="#A8CCE8" opacity=".55"/>
+              <!-- Road grid -->
+              <line x1="0" y1="160" x2="700" y2="160" stroke="#fff" stroke-width="8" opacity=".7"/>
+              <line x1="0" y1="280" x2="700" y2="280" stroke="#fff" stroke-width="8" opacity=".7"/>
+              <line x1="140" y1="0" x2="140" y2="340" stroke="#fff" stroke-width="8" opacity=".7"/>
+              <line x1="360" y1="0" x2="360" y2="340" stroke="#fff" stroke-width="8" opacity=".7"/>
+              <line x1="560" y1="0" x2="560" y2="340" stroke="#fff" stroke-width="8" opacity=".7"/>
+              <!-- Diagonal road -->
+              <line x1="0" y1="340" x2="360" y2="100" stroke="#fff" stroke-width="6" opacity=".5"/>
+              <!-- City blocks -->
+              <rect x="20"  y="20"  width="100" height="120" rx="4" fill="#B8CEE0" opacity=".6"/>
+              <rect x="160" y="20"  width="180" height="120" rx="4" fill="#B8CEE0" opacity=".6"/>
+              <rect x="380" y="20"  width="160" height="120" rx="4" fill="#B8CEE0" opacity=".5"/>
+              <rect x="20"  y="180" width="100" height="80"  rx="4" fill="#B8CEE0" opacity=".6"/>
+              <rect x="160" y="180" width="180" height="80"  rx="4" fill="#C8D8E8" opacity=".5"/>
+              <rect x="380" y="180" width="160" height="80"  rx="4" fill="#B8CEE0" opacity=".5"/>
+              <rect x="580" y="180" width="100" height="80"  rx="4" fill="#B8CEE0" opacity=".5"/>
+              <rect x="580" y="20"  width="100" height="120" rx="4" fill="#C8D8E8" opacity=".5"/>
+              <!-- Campus outline (HQ) -->
+              <rect x="155" y="155" width="190" height="90" rx="6" fill="none" stroke="#003865" stroke-width="2" stroke-dasharray="6,3" opacity=".5"/>
+              <text x="250" y="208" text-anchor="middle" fill="#003865" font-size="9" font-weight="700" opacity=".7">JUNO BEACH HQ</text>
+              <!-- Water label -->
+              <text x="350" y="400" text-anchor="middle" fill="#5A8FAA" font-size="12" font-weight="600" opacity=".7">Atlantic Ocean</text>
+              <!-- Compass rose -->
+              <text x="660" y="30" text-anchor="middle" fill="#003865" font-size="11" font-weight="800" opacity=".6">N</text>
+              <line x1="660" y1="35" x2="660" y2="55" stroke="#003865" stroke-width="1.5" opacity=".5"/>
+            </svg>
+
+            <!-- Asset pins -->
+            <div class="map-pin selected" id="pin-142" style="left:36%;top:42%;" title="NEE-00142">
+              <div class="pulse-ring"></div>
+              <div class="pin-bubble">💻 NEE-00142</div>
+              <div class="pin-tail blue"></div>
+              <div class="pin-dot"></div>
+            </div>
+            <div class="map-pin" id="pin-278" style="left:58%;top:28%;" title="NEE-00278">
+              <div class="pin-bubble orange">💻 NEE-00278</div>
+              <div class="pin-tail orange"></div>
+              <div class="pin-dot"></div>
+            </div>
+            <div class="map-pin" id="pin-399" style="left:24%;top:55%;" title="NEE-00399">
+              <div class="pin-bubble green">🖧 NEE-00399</div>
+              <div class="pin-tail green"></div>
+              <div class="pin-dot"></div>
+            </div>
+            <div class="map-pin" id="pin-521" style="left:72%;top:50%;" title="NEE-00521">
+              <div class="pin-bubble red">🖥️ NEE-00521</div>
+              <div class="pin-tail red"></div>
+              <div class="pin-dot"></div>
+            </div>
+            <div class="map-pin" id="pin-603" style="left:48%;top:18%;" title="NEE-00603">
+              <div class="pin-bubble orange">📱 NEE-00603</div>
+              <div class="pin-tail orange"></div>
+              <div class="pin-dot"></div>
+            </div>
+
+            <!-- Zoom controls -->
+            <div class="map-controls">
+              <button class="map-ctrl-btn">+</button>
+              <button class="map-ctrl-btn">−</button>
+            </div>
+
+            <!-- Scale bar -->
+            <div class="map-scale">
+              <div class="map-scale-bar"></div>
+              <div class="map-scale-lbl">0.5 mi</div>
+            </div>
+
+            <!-- Map type -->
+            <div class="map-type-toggle" onclick="this.textContent = this.textContent.trim()==='🗺 Map' ? '🛰 Satellite' : '🗺 Map'">🛰 Satellite</div>
+          </div>
+        </div>
+
+        <!-- ── RIGHT PANEL ── -->
+        <div class="gps-panel">
+
+          <!-- Asset selector -->
+          <div class="asset-selector-card">
+            <div class="card-header">Tracked Assets <span style="font-size:11px;font-weight:400;color:#A8C0D6;margin-left:6px;">5 online</span></div>
+            <div class="asset-selector-list">
+              <div class="asset-row selected" onclick="selectAsset(this,'142','Dell Latitude 5540','NEE-00142','26.8782° N, 80.1130° W','2 min ago','Available')">
+                <div class="asset-row-icon">💻</div>
+                <div class="asset-row-info">
+                  <div class="asset-row-name">Dell Latitude 5540</div>
+                  <div class="asset-row-id">NEE-00142</div>
+                </div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;">
+                  <span class="badge badge-available" style="font-size:10px;">Available</span>
+                  <div class="asset-row-ping">2 min ago</div>
+                </div>
+              </div>
+              <div class="asset-row" onclick="selectAsset(this,'278','HP EliteBook 840','NEE-00278','25.7617° N, 80.1918° W','5 min ago','Checked Out')">
+                <div class="asset-row-icon">💻</div>
+                <div class="asset-row-info">
+                  <div class="asset-row-name">HP EliteBook 840</div>
+                  <div class="asset-row-id">NEE-00278</div>
+                </div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;">
+                  <span class="badge badge-checked-out" style="font-size:10px;">Checked Out</span>
+                  <div class="asset-row-ping">5 min ago</div>
+                </div>
+              </div>
+              <div class="asset-row" onclick="selectAsset(this,'399','Cisco Catalyst 9200','NEE-00399','26.8701° N, 80.1205° W','Just now','Available')">
+                <div class="asset-row-icon">🖧</div>
+                <div class="asset-row-info">
+                  <div class="asset-row-name">Cisco Catalyst 9200</div>
+                  <div class="asset-row-id">NEE-00399</div>
+                </div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;">
+                  <span class="badge badge-available" style="font-size:10px;">Available</span>
+                  <div class="asset-row-ping">Just now</div>
+                </div>
+              </div>
+              <div class="asset-row" onclick="selectAsset(this,'521','Samsung 27&quot; Monitor','NEE-00521','27.9506° N, 82.4572° W','18 min ago','Flagged')">
+                <div class="asset-row-icon">🖥️</div>
+                <div class="asset-row-info">
+                  <div class="asset-row-name">Samsung 27" Monitor</div>
+                  <div class="asset-row-id">NEE-00521</div>
+                </div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;">
+                  <span class="badge badge-flagged" style="font-size:10px;">Flagged</span>
+                  <div class="asset-row-ping">18 min ago</div>
+                </div>
+              </div>
+              <div class="asset-row" onclick="selectAsset(this,'603','iPhone 15 Pro','NEE-00603','26.9052° N, 80.0853° W','1 min ago','Checked Out')">
+                <div class="asset-row-icon">📱</div>
+                <div class="asset-row-info">
+                  <div class="asset-row-name">iPhone 15 Pro</div>
+                  <div class="asset-row-id">NEE-00603</div>
+                </div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;">
+                  <span class="badge badge-checked-out" style="font-size:10px;">Checked Out</span>
+                  <div class="asset-row-ping">1 min ago</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Signal / Location info -->
+          <div class="signal-card">
+            <div class="signal-title">📍 Location Details</div>
+            <div class="signal-row"><span>Asset</span><span id="gps-name">Dell Latitude 5540</span></div>
+            <div class="signal-row"><span>Asset ID</span><span id="gps-id" style="font-family:monospace;color:var(--primary);">NEE-00142</span></div>
+            <div class="signal-row"><span>Coordinates</span><span id="gps-coords" style="font-size:11px;font-family:monospace;">26.8782° N, 80.1130° W</span></div>
+            <div class="signal-row"><span>Last Ping</span><span id="gps-ping">2 min ago</span></div>
+            <div class="signal-row">
+              <span>GPS Signal</span>
+              <div class="signal-bars">
+                <div class="sig-bar on"  style="height:6px;"></div>
+                <div class="sig-bar on"  style="height:9px;"></div>
+                <div class="sig-bar on"  style="height:12px;"></div>
+                <div class="sig-bar on"  style="height:15px;"></div>
+                <div class="sig-bar off" style="height:18px;"></div>
+              </div>
+            </div>
+            <div class="signal-row"><span>Tracker Type</span><span id="gps-tracker">AirTag + GPS</span></div>
+            <div class="last-seen-banner" style="margin-top:6px;">
+              <span class="ls-icon">🟢</span>
+              <span id="gps-status-text">Active — Juno Beach HQ, Floor 2</span>
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <button class="btn-find-device btn-find-nee" onclick="pingDevice()">
+            <span style="font-size:18px;">📡</span> Find My Device
+          </button>
+
+          <button class="btn-find-device btn-find-apple" onclick="openFindMy()">
+            <span class="apple-logo"></span>
+            <span>Find My  (AirTag)</span>
+          </button>
+
+          <button class="btn-secondary-sm" onclick="navigateTo('asset-detail')">
+            🔍 View Full Asset Detail
+          </button>
+
+        </div><!-- /gps-panel -->
+      </div><!-- /gps-page-grid -->
+    </section>
+
+  </main>
+</div>
+
+<!-- ═══════════════════════ JS ═══════════════════════ -->
+<script>
+  const pageMap = {
+    'dashboard':     { id: 'page-dashboard',    label: 'Dashboard' },
+    'asset-list':    { id: 'page-asset-list',   label: 'Asset List' },
+    'asset-detail':  { id: 'page-asset-detail', label: 'Asset Detail' },
+    'qr-scan':       { id: 'page-qr-scan',      label: 'QR Scan' },
+    'checkinout':    { id: 'page-checkinout',   label: 'Check In / Out' },
+    'notifications': { id: 'page-notifications',label: 'Notifications' },
+    'reports':       { id: 'page-reports',      label: 'Reports' },
+    'admin':         { id: 'page-admin',        label: 'Admin / Settings' },
+    'gps-locator':   { id: 'page-gps-locator',  label: 'GPS Locator' },
+  };
+
+  function navigateTo(key) {
+    Object.entries(pageMap).forEach(([k, v]) => {
+      document.getElementById(v.id).classList.toggle('active', k === key);
+    });
+    document.querySelectorAll('.nav-item').forEach(el => {
+      el.classList.toggle('active', el.dataset.page === key);
+    });
+    document.getElementById('breadcrumb-page').textContent = pageMap[key]?.label || key;
+  }
+
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => navigateTo(item.dataset.page));
+  });
+
+  document.getElementById('sidebar-toggle').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.toggle('collapsed');
+  });
+
+  function selectAsset(rowEl, pinId, name, id, coords, ping, status) {
+    document.querySelectorAll('.asset-row').forEach(r => r.classList.remove('selected'));
+    rowEl.classList.add('selected');
+    document.querySelectorAll('.map-pin').forEach(p => p.classList.remove('selected'));
+    const pin = document.getElementById('pin-' + pinId);
+    if (pin) pin.classList.add('selected');
+    document.getElementById('gps-name').textContent   = name;
+    document.getElementById('gps-id').textContent     = id;
+    document.getElementById('gps-coords').textContent = coords;
+    document.getElementById('gps-ping').textContent   = ping;
+    const statusMap = {
+      'Available':   'Active — Juno Beach HQ',
+      'Checked Out': 'Active — Off-site / Remote',
+      'Flagged':     '⚠ Flagged — Tampa Office'
+    };
+    document.getElementById('gps-status-text').textContent = statusMap[status] || 'Active';
+    const trackerMap = {
+      '142': 'AirTag + GPS', '278': 'AirTag + GPS',
+      '399': 'BLE Beacon',   '521': 'GPS Only', '603': 'AirTag + GPS'
+    };
+    document.getElementById('gps-tracker').textContent = trackerMap[pinId] || 'GPS';
+  }
+
+  function pingDevice() {
+    const name = document.getElementById('gps-name').textContent;
+    const btn  = document.querySelector('.btn-find-nee');
+    btn.textContent = '📡 Pinging…';
+    setTimeout(() => {
+      btn.innerHTML = '<span style="font-size:18px;">📡</span> Find My Device';
+      alert('📡 Ping sent to ' + name + '.\nDevice will emit a sound for 30 seconds.');
+    }, 1800);
+  }
+
+  function openFindMy() {
+    const id   = document.getElementById('gps-id').textContent;
+    const name = document.getElementById('gps-name').textContent;
+    alert(' Find My (AirTag)\n\nOpening Apple Find My for:\n' + name + ' — ' + id + '\n\n(In production this would deep-link to find.apple.com)');
+  }
+
+  function selectToggle(val) {
+    document.getElementById('toggle-checkout').classList.toggle('selected', val === 'checkout');
+    document.getElementById('toggle-checkin').classList.toggle('selected',  val === 'checkin');
+  }
+</script>
+</body>
+</html>
